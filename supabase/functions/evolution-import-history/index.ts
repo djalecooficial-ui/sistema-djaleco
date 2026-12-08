@@ -249,9 +249,13 @@ Deno.serve(async (req) => {
         payload.caption = mediaInfo.caption;
       }
 
+      // .select() é essencial aqui: sem ele o upsert com ignoreDuplicates não
+      // dispara o trigger que atualiza last_message_at/preview em crm_contacts
+      // (mesmo em inserts novos, sem conflito) — foi isso que deixou o Kanban
+      // com datas de meses atrás depois de uma importação em massa.
       const { error } = await supabase.from("crm_messages").upsert(payload, {
         onConflict: "evolution_message_id", ignoreDuplicates: true,
-      });
+      }).select("id");
       if (!error) imported++;
     }
 
