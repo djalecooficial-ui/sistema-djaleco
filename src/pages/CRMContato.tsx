@@ -934,13 +934,16 @@ export default function CRMContato() {
 
   const handleDeleteMessage = async (messageId: string) => {
     try {
-      const { error } = await supabase
-        .from("crm_messages")
-        .update({ deleted_at: new Date().toISOString() })
-        .eq("id", messageId);
+      const { data, error } = await supabase.functions.invoke("evolution-delete-message", {
+        body: { message_id: messageId },
+      });
       if (error) throw error;
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
-      toast.success("Mensagem apagada");
+      toast.success(
+        (data as any)?.whatsapp_deleted
+          ? "Mensagem apagada no WhatsApp e no sistema"
+          : "Mensagem removida do sistema",
+      );
     } catch (e: any) {
       toast.error(e.message ?? "Erro ao apagar mensagem");
     } finally {
@@ -1835,8 +1838,9 @@ export default function CRMContato() {
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar mensagem?</AlertDialogTitle>
             <AlertDialogDescription>
-              A mensagem será ocultada do sistema. Esta ação só remove do CRM —
-              não apaga no WhatsApp do destinatário.
+              {messages.find((m) => m.id === deleteMsgId)?.direcao === "enviada"
+                ? "A mensagem será apagada para todos no WhatsApp (se ainda estiver dentro do prazo do WhatsApp) e removida do sistema."
+                : "Mensagens recebidas não podem ser apagadas no WhatsApp de quem enviou — esta ação só remove a mensagem do CRM."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
