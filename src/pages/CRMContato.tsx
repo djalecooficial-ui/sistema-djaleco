@@ -490,7 +490,10 @@ export default function CRMContato() {
     },
     enabled: !!suggestionAnexoId,
   });
-  const [saveFeedbackAsRule, setSaveFeedbackAsRule] = useState(false);
+  // Marcado por padrão: feedback ao regenerar deve virar regra permanente na
+  // Base de Conhecimento (vale pra toda conversa), não só pra essa resposta —
+  // antes vinha desmarcado e dado novo (ex: info da loja) ficava só ali.
+  const [saveFeedbackAsRule, setSaveFeedbackAsRule] = useState(true);
 
   const pickAudioMime = () => {
     const candidates = [
@@ -752,7 +755,7 @@ export default function CRMContato() {
       .eq("id", contactId!)
       .then(() => qc.invalidateQueries({ queryKey: ["crm_contact", contactId] }));
     setSuggestionFeedback("");
-    setSaveFeedbackAsRule(false);
+    setSaveFeedbackAsRule(true);
   };
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -841,7 +844,7 @@ export default function CRMContato() {
         toast.success("Sugestão regenerada");
       }
       setSuggestionFeedback("");
-      setSaveFeedbackAsRule(false);
+      setSaveFeedbackAsRule(true);
       qc.invalidateQueries({ queryKey: ["crm_contact", contactId] });
     } catch (e: any) {
       toast.error(e.message ?? "Erro ao regenerar sugestão");
@@ -1606,7 +1609,7 @@ export default function CRMContato() {
                   onCheckedChange={(v) => setSaveFeedbackAsRule(v === true)}
                 />
                 <label htmlFor="save-rule" className="text-xs text-muted-foreground cursor-pointer select-none">
-                  Salvar como regra permanente (vale para todas as conversas)
+                  Salvar como regra permanente (vale para todas as conversas) — desmarque se for algo só dessa conversa
                 </label>
               </div>
             </div>
