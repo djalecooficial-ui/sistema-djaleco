@@ -67,6 +67,7 @@ import {
   Bot,
   Sparkles,
   Paperclip,
+  ImagePlus,
   Banknote,
   Zap,
 } from "lucide-react";
@@ -282,10 +283,18 @@ export default function CRMContato() {
     }
   }, [messages.length]);
 
-  const clearPastedImage = () => {
-    if (pastedPreviewUrl) URL.revokeObjectURL(pastedPreviewUrl);
-    setPastedFile(null);
-    setPastedPreviewUrl(null);
+  const clearPendingFile = () => {
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(null);
+    setPendingPreviewUrl(null);
+  };
+
+  const stagePendingFile = (file: File) => {
+    clearPendingFile();
+    setPendingFile(file);
+    if (file.type.startsWith("image/")) {
+      setPendingPreviewUrl(URL.createObjectURL(file));
+    }
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -297,25 +306,33 @@ export default function CRMContato() {
         const file = item.getAsFile();
         if (file) {
           e.preventDefault();
-          clearPastedImage();
-          setPastedFile(file);
-          setPastedPreviewUrl(URL.createObjectURL(file));
+          stagePendingFile(file);
         }
         break;
       }
     }
   };
 
-  const handleSendPastedImage = async () => {
-    if (!contato || sending || !pastedFile) return;
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) stagePendingFile(file);
+    e.target.value = "";
+  };
+
+  const handleSendPendingFile = async () => {
+    if (!contato || sending || !pendingFile) return;
     setSending(true);
     const caption = draft.trim();
     try {
-      const ext = pastedFile.type.split("/")[1]?.split("+")[0] || "png";
-      const path = `${contato.id}/pasted-${Date.now()}.${ext}`;
+      const mime = pendingFile.type || "application/octet-stream";
+      const ext = pendingFile.name.includes(".")
+        ? pendingFile.name.split(".").pop()
+        : mime.split("/")[1]?.split("+")[0] || "bin";
+      const fileName = pendingFile.name || `arquivo.${ext}`;
+      const path = `${contato.id}/enviado-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("crm-media")
-        .upload(path, pastedFile, { contentType: pastedFile.type || "image/png", upsert: true });
+        .upload(path, pendingFile, { contentType: mime, upsert: true });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from("crm-media").getPublicUrl(path);
 
@@ -324,22 +341,23 @@ export default function CRMContato() {
           telefone: contato.telefone,
           contact_id: contato.id,
           media_url: pub.publicUrl,
-          media_mime: pastedFile.type || "image/png",
-          media_filename: `imagem.${ext}`,
+          media_mime: mime,
+          media_filename: fileName,
           media_caption: caption || undefined,
         },
       });
       if (fnError) throw fnError;
       const evolutionMessageId = (sendResp as any)?.evolution_message_id ?? null;
+      const mediaType = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "document";
 
       const insertPayload: any = {
         contact_id: contato.id,
         conteudo: "",
         direcao: "enviada",
-        media_type: "image",
-        media_mime: pastedFile.type || "image/png",
+        media_type: mediaType,
+        media_mime: mime,
         media_url: pub.publicUrl,
-        media_filename: `imagem.${ext}`,
+        media_filename: fileName,
         caption: caption || null,
         ...(evolutionMessageId ? { evolution_message_id: evolutionMessageId } : {}),
       };
@@ -350,18 +368,18 @@ export default function CRMContato() {
         : await supabase.from("crm_messages").insert(insertPayload);
       if (insertError) throw insertError;
 
-      clearPastedImage();
+      clearPendingFile();
       setDraft("");
     } catch (e: any) {
-      toast.error(e.message ?? "Erro ao enviar imagem");
+      toast.error(e.message ?? "Erro ao enviar arquivo");
     } finally {
       setSending(false);
     }
   };
 
   const handleSend = async () => {
-    if (pastedFile) {
-      await handleSendPastedImage();
+    if (pendingFile) {
+      await handleSendPendingFile();
       return;
     }
     const text = draft.trim();
@@ -440,8 +458,9 @@ export default function CRMContato() {
   const [suggestionCollapsed, setSuggestionCollapsed] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const [sendingAttachmentId, setSendingAttachmentId] = useState<string | null>(null);
-  const [pastedFile, setPastedFile] = useState<File | null>(null);
-  const [pastedPreviewUrl, setPastedPreviewUrl] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: attachments } = useQuery({
     queryKey: ["crm_attachments"],
@@ -1663,32 +1682,54 @@ export default function CRMContato() {
             </div>
           ) : (
             <>
-              {pastedPreviewUrl && (
+              {pendingFile && (
                 <div className="mb-2 flex items-start gap-2 rounded-md border bg-muted/40 p-2">
-                  <img src={pastedPreviewUrl} alt="Imagem colada" className="h-16 w-16 rounded-md object-cover shrink-0" />
+                  {pendingPreviewUrl ? (
+                    <img src={pendingPreviewUrl} alt={pendingFile.name} className="h-16 w-16 rounded-md object-cover shrink-0" />
+                  ) : (
+                    <div className="h-16 w-16 rounded-md bg-muted flex items-center justify-center shrink-0">
+                      <FileText className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium">Imagem colada</p>
+                    <p className="text-xs font-medium truncate">{pendingFile.name}</p>
                     <p className="text-[11px] text-muted-foreground">Digite uma legenda (opcional) e envie</p>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6 shrink-0"
-                    onClick={clearPastedImage}
-                    aria-label="Remover imagem"
+                    onClick={clearPendingFile}
+                    aria-label="Remover arquivo"
                   >
                     <X className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileInputChange}
+              />
               <div className="flex items-end gap-2">
+                <Button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={sendingAudio}
+                  variant="secondary"
+                  size="icon"
+                  className="shrink-0 h-10 w-10"
+                  aria-label="Enviar foto ou arquivo do dispositivo"
+                >
+                  <ImagePlus className="h-5 w-5" />
+                </Button>
                 <Button
                   onClick={() => setAttachOpen(true)}
                   disabled={sendingAudio}
                   variant="secondary"
                   size="icon"
                   className="shrink-0 h-10 w-10"
-                  aria-label="Anexar arquivo"
+                  aria-label="Anexar da biblioteca"
                 >
                   <Paperclip className="h-5 w-5" />
                 </Button>
@@ -1702,15 +1743,15 @@ export default function CRMContato() {
                     }
                   }}
                   onPaste={handlePaste}
-                  placeholder={pastedFile ? "Legenda da imagem (opcional)..." : "Digite uma mensagem..."}
+                  placeholder={pendingFile ? "Legenda (opcional)..." : "Digite uma mensagem..."}
                   rows={1}
                   className="resize-none min-h-[40px] max-h-40"
                   disabled={sendingAudio}
                 />
-                {draft.trim() || pastedFile ? (
+                {draft.trim() || pendingFile ? (
                   <Button
                     onClick={handleSend}
-                    disabled={sending || (!draft.trim() && !pastedFile)}
+                    disabled={sending || (!draft.trim() && !pendingFile)}
                     className="shrink-0"
                   >
                     <Send className="h-4 w-4 mr-2" />
@@ -1730,7 +1771,7 @@ export default function CRMContato() {
                 )}
               </div>
               <p className="text-[10px] text-muted-foreground mt-1.5">
-                {sendingAudio ? "Enviando áudio..." : "Ctrl+Enter para enviar · Ctrl+V para colar imagem · Toque no microfone para gravar"}
+                {sendingAudio ? "Enviando áudio..." : "Ctrl+Enter para enviar · Ctrl+V para colar imagem · clipe para anexar foto/arquivo do dispositivo"}
               </p>
             </>
           )}
@@ -1746,7 +1787,7 @@ export default function CRMContato() {
       <Dialog open={attachOpen} onOpenChange={setAttachOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Enviar anexo</DialogTitle>
+            <DialogTitle>Enviar da biblioteca de anexos</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 max-h-[60vh] overflow-y-auto">
             {!attachments || attachments.length === 0 ? (
