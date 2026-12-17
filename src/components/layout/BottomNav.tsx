@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShoppingBag, Factory, Package, Users, DollarSign, MoreHorizontal, ShoppingCart, BarChart3, MessageSquare } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Factory, Package, Users, DollarSign, MoreHorizontal, ShoppingCart, BarChart3, MessageSquare, Target } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -20,6 +20,7 @@ const moreItems = [
   { title: "Carrinhos", url: "/carrinhos-abandonados", icon: ShoppingCart, pageKey: "carrinhos" },
   { title: "Financeiro", url: "/financeiro", icon: DollarSign, pageKey: "financeiro" },
   { title: "Relatórios", url: "/relatorios", icon: BarChart3, pageKey: "relatorios" },
+  { title: "Gerente de Vendas", url: "/gerente-vendas", icon: Target, pageKey: "gerente_vendas" },
   { title: "Vendedores", url: "/vendedores", icon: UserCog, adminOnly: true },
   { title: "Usuários", url: "/usuarios", icon: Users, adminOnly: true },
   { title: "Sistema", url: "/sistema", icon: Settings, adminOnly: true },

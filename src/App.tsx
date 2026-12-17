@@ -30,6 +30,7 @@ const Vendedores = lazy(() => import("./pages/Vendedores"));
 const Sistema = lazy(() => import("./pages/Sistema"));
 const CarrinhosAbandonados = lazy(() => import("./pages/CarrinhosAbandonados"));
 const Relatorios = lazy(() => import("./pages/Relatorios"));
+const GerenteVendas = lazy(() => import("./pages/GerenteVendas"));
 const Usuarios = lazy(() => import("./pages/Usuarios"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -63,6 +64,7 @@ function AppRoutes() {
         <Route path="/vendedores" element={<ProtectedRoute adminOnly><Vendedores /></ProtectedRoute>} />
         <Route path="/carrinhos-abandonados" element={<ProtectedRoute pageKey="carrinhos"><CarrinhosAbandonados /></ProtectedRoute>} />
         <Route path="/relatorios" element={<ProtectedRoute pageKey="relatorios"><Relatorios /></ProtectedRoute>} />
+        <Route path="/gerente-vendas" element={<ProtectedRoute pageKey="gerente_vendas"><GerenteVendas /></ProtectedRoute>} />
         <Route path="/sistema" element={<ProtectedRoute adminOnly><Sistema /></ProtectedRoute>} />
         <Route path="/usuarios" element={<ProtectedRoute adminOnly><Usuarios /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />

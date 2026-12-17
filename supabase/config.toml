@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.tiktok-oauth-callback]
 verify_jwt = false
+
+[functions.sales-manager-report]
+verify_jwt = false

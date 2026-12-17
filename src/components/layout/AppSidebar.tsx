@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   BarChart3,
   MessageSquare,
+  Target,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -44,6 +45,7 @@ const mainItems = [
 const financeItems = [
   { title: "Financeiro", url: "/financeiro", icon: DollarSign, pageKey: "financeiro" },
   { title: "Relatórios", url: "/relatorios", icon: BarChart3, pageKey: "relatorios" },
+  { title: "Gerente de Vendas", url: "/gerente-vendas", icon: Target, pageKey: "gerente_vendas" },
   { title: "Vendedores", url: "/vendedores", icon: UserCog, adminOnly: true },
   { title: "Usuários", url: "/usuarios", icon: Users, adminOnly: true },
   { title: "Sistema", url: "/sistema", icon: Settings, adminOnly: true },
