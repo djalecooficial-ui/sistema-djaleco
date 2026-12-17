@@ -649,7 +649,18 @@ export default function CRMContato() {
         toast.warning("Mídia não disponível");
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Erro ao reprocessar mídia");
+      // supabase.functions.invoke só expõe uma mensagem genérica em `e.message`
+      // quando a function responde um erro (status != 2xx) — o corpo JSON de
+      // verdade (com a mensagem específica, tipo "visualização única") vem
+      // dentro de `e.context`, a Response bruta.
+      let friendly: string | null = null;
+      try {
+        const body = await e?.context?.json?.();
+        if (body?.error) friendly = body.error;
+      } catch {
+        /* mantém o fallback genérico abaixo */
+      }
+      toast.error(friendly ?? e.message ?? "Erro ao reprocessar mídia");
     } finally {
       setReprocessingId(null);
     }

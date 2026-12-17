@@ -110,9 +110,24 @@ Deno.serve(async (req) => {
     });
     if (!resp.ok) {
       const t = await resp.text();
-      return new Response(JSON.stringify({ error: "Falha ao buscar mídia", detail: t }), {
-        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      // Foto/vídeo "visualização única" do WhatsApp: a Evolution guarda o
+      // registro da mensagem, mas o conteúdo em si fica como
+      // "secretEncryptedMessage" — uma camada extra de criptografia que só
+      // o celular do destinatário original consegue abrir, e só uma vez.
+      // Depois disso (ou se nunca foi aberta por lá), não existe chamada de
+      // API que recupere o conteúdo — é assim que o WhatsApp foi projetado,
+      // não é uma falha nossa.
+      const isViewOnce = stored?.messageType === "secretEncryptedMessage";
+      return new Response(
+        JSON.stringify({
+          error: isViewOnce
+            ? "Mídia de visualização única: o WhatsApp não permite recuperar depois do primeiro acesso."
+            : "Falha ao buscar mídia",
+          viewOnce: isViewOnce,
+          detail: t,
+        }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
     const json = await resp.json();
     const base64 = json?.base64 || json?.data?.base64 || json?.media;
