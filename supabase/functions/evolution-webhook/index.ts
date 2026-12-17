@@ -321,11 +321,36 @@ serve(async (req) => {
     // Só quando a mensagem é realmente nova (não duplicada) e veio do cliente.
     // Usa EdgeRuntime.waitUntil para garantir que a chamada continue rodando
     // mesmo depois da resposta ao webhook já ter sido enviada.
+    //
+    // Debounce: quando o cliente manda várias mensagens em sequência rápida
+    // (ex: "46" e "Bom dia" com 2s de diferença), cada uma chegava aqui e
+    // disparava sua própria chamada de crm-ai-respond em paralelo — cada uma
+    // lendo o histórico num instante diferente, e as duas escrevendo na mesma
+    // coluna ai_suggestion sem nenhuma ordem garantida (a que terminasse por
+    // último vencia, mesmo que tivesse visto menos contexto). Resultado:
+    // sugestão incoerente, às vezes repetindo algo que só a chamada mais
+    // recente via (como cumprimentar de novo). Esperamos um instante e
+    // confirmos que esta ainda é a mensagem recebida mais recente do contato
+    // antes de gerar — se chegou outra enquanto isso, deixamos a dela cuidar
+    // de tudo (ela já vai ver esta no histórico).
     const isNewMessage = !insertError && Array.isArray(inserted) && inserted.length > 0;
     if (isNewMessage && direcao === "recebida") {
-      const aiTask = supabase.functions
-        .invoke("crm-ai-respond", { body: { contact_id: contato!.id } })
-        .catch((e) => console.error("[webhook] crm-ai-respond erro:", e));
+      const aiTask = (async () => {
+        await new Promise((r) => setTimeout(r, 2500));
+        const { data: ultimaRecebida } = await supabase
+          .from("crm_messages")
+          .select("id")
+          .eq("contact_id", contato!.id)
+          .eq("direcao", "recebida")
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (ultimaRecebida && ultimaRecebida.id !== inserted![0].id) {
+          return; // chegou mensagem mais nova nesse meio tempo — a chamada dela resolve
+        }
+        await supabase.functions.invoke("crm-ai-respond", { body: { contact_id: contato!.id } });
+      })().catch((e) => console.error("[webhook] crm-ai-respond erro:", e));
       // deno-lint-ignore no-explicit-any
       const rt = (globalThis as any).EdgeRuntime;
       if (rt?.waitUntil) rt.waitUntil(aiTask);
