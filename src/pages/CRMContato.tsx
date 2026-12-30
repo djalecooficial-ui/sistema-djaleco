@@ -220,20 +220,10 @@ export default function CRMContato() {
     fetchMessages();
   }, [contactId]);
 
-  // Mark as read whenever we open this conversation
-  useEffect(() => {
-    if (!contactId) return;
-    supabase
-      .from("crm_contacts")
-      .update({ unread_count: 0 })
-      .eq("id", contactId)
-      .then(({ error }) => {
-        if (error) console.error("Erro ao marcar como lido:", error);
-        else {
-          qc.invalidateQueries({ queryKey: ["crm_contacts_kanban"] });
-        }
-      });
-  }, [contactId, qc]);
+  // unread_count só zera quando a loja realmente responde (ver trigger
+  // crm_messages_after_insert) — abrir a conversa não marca como lido
+  // sozinho, pra ela não sumir da fila de "não respondidas" só por ter
+  // sido vista.
 
   // Realtime subscription for new messages
   useEffect(() => {
