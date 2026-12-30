@@ -122,6 +122,11 @@ export default function CRMContato() {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [pedidosOpen, setPedidosOpen] = useState(true);
+  // No celular, o perfil (status/pedidos/anotações) fica recolhido por
+  // padrão — com contatos que têm vários pedidos/carrinhos vinculados, o
+  // perfil sozinho já ocupava a tela toda e o chat (onde está a sugestão
+  // da IA e o campo de responder) nunca aparecia, mesmo rolando a tela.
+  const [perfilExpandido, setPerfilExpandido] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
@@ -1144,6 +1149,16 @@ export default function CRMContato() {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setPerfilExpandido((v) => !v)}
+            className="md:hidden flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground py-1"
+          >
+            {perfilExpandido ? "Ocultar detalhes do contato" : "Ver status, pedidos e anotações"}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${perfilExpandido ? "rotate-180" : ""}`} />
+          </button>
+
+          <div className={`${perfilExpandido ? "block" : "hidden"} md:block space-y-4`}>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Status</label>
             <Select
@@ -1251,6 +1266,7 @@ export default function CRMContato() {
                 Salvar
               </Button>
             </div>
+          </div>
           </div>
         </div>
       </aside>
