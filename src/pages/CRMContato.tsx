@@ -1000,6 +1000,32 @@ export default function CRMContato() {
             </Link>
           </Button>
 
+          {/* No celular, o cabeçalho do chat logo abaixo já repete
+              avatar/nome/telefone — então aqui mostramos só um resumo
+              compacto por padrão (ver botão abaixo), pra sobrar altura de
+              verdade pro chat. No computador esse resumo nem aparece, já
+              que o perfil completo abaixo já fica sempre visível. */}
+          <div className="flex md:hidden items-center gap-2.5">
+            <Avatar className="h-9 w-9 shrink-0">
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold truncate">{displayName}</p>
+              <p className="text-xs text-muted-foreground">{contato.telefone}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPerfilExpandido((v) => !v)}
+            className="md:hidden flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground py-1"
+          >
+            {perfilExpandido ? "Ocultar perfil completo" : "Ver perfil completo"}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${perfilExpandido ? "rotate-180" : ""}`} />
+          </button>
+
+          <div className={`${perfilExpandido ? "block" : "hidden"} md:block space-y-4`}>
           <div className="flex flex-col items-center text-center gap-3 pb-4 border-b">
             <Avatar className="h-20 w-20">
               {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
@@ -1149,16 +1175,6 @@ export default function CRMContato() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setPerfilExpandido((v) => !v)}
-            className="md:hidden flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground py-1"
-          >
-            {perfilExpandido ? "Ocultar detalhes do contato" : "Ver status, pedidos e anotações"}
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${perfilExpandido ? "rotate-180" : ""}`} />
-          </button>
-
-          <div className={`${perfilExpandido ? "block" : "hidden"} md:block space-y-4`}>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Status</label>
             <Select
