@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.sales-manager-report]
 verify_jwt = false
+
+[functions.crm-bulk-sweep]
+verify_jwt = false

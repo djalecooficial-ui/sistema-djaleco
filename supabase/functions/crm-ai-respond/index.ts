@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const { contact_id, feedback } = await req.json();
+    const { contact_id, feedback, force_send } = await req.json();
     if (!contact_id) {
       return new Response(JSON.stringify({ error: "contact_id é obrigatório" }), {
         status: 400,
@@ -94,6 +94,11 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // ai_auto_send é o modo "sempre" ligado número a número (teste); force_send
+    // é usado pela varredura geral (crm-bulk-sweep) pra mandar sem aprovação
+    // só nesta chamada, sem acender o switch permanente do contato.
+    const autoSend = !!contato.ai_auto_send || !!force_send;
 
     if (!contato.ai_enabled) {
       return new Response(JSON.stringify({ skipped: true, reason: "ai_disabled" }), {
@@ -267,7 +272,7 @@ ${baseConhecimento || "(nenhuma informação cadastrada ainda)"}`;
       // Modo automático de teste: já manda a resposta de espera pro cliente.
       // Modo normal (toda a base real): ela fica como sugestão esperando
       // aprovação humana — nunca sai sozinha pra cliente real.
-      if (contato.ai_auto_send && respostaEspera.length > 0 && podeEnviar) {
+      if (autoSend && respostaEspera.length > 0 && podeEnviar) {
         for (let i = 0; i < respostaEspera.length; i++) {
           const texto = respostaEspera[i];
           const evolutionMessageId = await enviarTexto(baseUrl, instance!, apiKey!, numeroCliente, texto);
@@ -293,12 +298,17 @@ ${baseConhecimento || "(nenhuma informação cadastrada ainda)"}`;
           // automático ligado, a IA continua tentando responder as
           // próximas mensagens, pra não travar o teste a cada pergunta
           // que ela não sabe responder.
+          // Aqui usamos só a flag permanente (não o force_send da varredura
+          // geral): numa varredura em massa, se a Sofia precisou escalar,
+          // a IA é pausada pra esse contato até um humano revisar — senão
+          // a próxima varredura tentaria de novo sozinha o mesmo caso que
+          // já tinha sido escalado, sem ninguém ter olhado ainda.
           ai_enabled: contato.ai_auto_send ? true : false,
           // "aguardando_cliente" é a coluna real do quadro WhatsApp — "aguardando"
           // (valor antigo) não existe em nenhuma coluna e deixava o contato
           // invisível no Kanban.
           status: contato.status === "resolvido" ? contato.status : "aguardando_cliente",
-          ai_suggestion: contato.ai_auto_send ? null : (respostaEspera.length > 0 ? respostaEspera : null),
+          ai_suggestion: autoSend ? null : (respostaEspera.length > 0 ? respostaEspera : null),
           ai_suggestion_anexo_id: null,
           ai_suggestion_at: new Date().toISOString(),
         })
@@ -354,11 +364,11 @@ ${baseConhecimento || "(nenhuma informação cadastrada ainda)"}`;
       ? (anexosDisponiveis ?? []).find((a) => a.id === decision.anexo_id) ?? null
       : null;
 
-    // Modo teste: só para contatos com ai_auto_send=true (ligado manualmente
-    // por um admin, número a número), a IA responde E ENVIA sozinha pelo
-    // WhatsApp, sem aprovação humana. Para todo o resto da base, continua
-    // sendo sempre modo sugestão — nada sai sem aprovação.
-    if (contato.ai_auto_send) {
+    // Modo teste (ai_auto_send, número a número) ou varredura geral
+    // (force_send, só nesta chamada): a IA responde E ENVIA sozinha pelo
+    // WhatsApp, sem aprovação humana. Para todo o resto, continua sendo
+    // sempre modo sugestão — nada sai sem aprovação.
+    if (autoSend) {
       if (!evolutionUrl || !instance || !apiKey) {
         throw new Error("Variáveis do Evolution API não configuradas");
       }
