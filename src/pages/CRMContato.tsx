@@ -995,7 +995,7 @@ export default function CRMContato() {
   const cliente = customerInfo?.cliente;
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+    <div className="flex flex-col md:flex-row h-[calc(100dvh-92px)] md:h-[calc(100dvh-96px)] overflow-hidden">
       {/* Left panel */}
       <aside className="md:w-[35%] md:max-w-md min-h-0 border-b md:border-b-0 md:border-r bg-card overflow-y-auto">
         <div className="p-4 space-y-4">
@@ -1267,7 +1267,7 @@ export default function CRMContato() {
 
       {/* Right panel */}
       <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-muted/20">
-        <header className="px-3 md:px-6 py-2.5 md:py-3 border-b bg-card flex flex-wrap items-center justify-between gap-y-2 gap-x-3 shrink-0">
+        <header className="sticky top-0 z-10 px-3 md:px-6 py-2.5 md:py-3 border-b bg-card flex flex-wrap items-center justify-between gap-y-2 gap-x-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="h-9 w-9 shrink-0">
               {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
