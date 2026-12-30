@@ -995,9 +995,9 @@ export default function CRMContato() {
   const cliente = customerInfo?.cliente;
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-64px)] md:h-[calc(100vh-64px)] overflow-hidden">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
       {/* Left panel */}
-      <aside className="md:w-[35%] md:max-w-md border-b md:border-b-0 md:border-r bg-card overflow-y-auto">
+      <aside className="md:w-[35%] md:max-w-md min-h-0 border-b md:border-b-0 md:border-r bg-card overflow-y-auto">
         <div className="p-4 space-y-4">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link to="/crm">
@@ -1266,8 +1266,8 @@ export default function CRMContato() {
       </aside>
 
       {/* Right panel */}
-      <section className="flex-1 flex flex-col min-w-0 bg-muted/20">
-        <header className="px-4 md:px-6 py-3 border-b bg-card flex items-center justify-between gap-3">
+      <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-muted/20">
+        <header className="px-3 md:px-6 py-2.5 md:py-3 border-b bg-card flex flex-wrap items-center justify-between gap-y-2 gap-x-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="h-9 w-9 shrink-0">
               {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
@@ -1278,7 +1278,7 @@ export default function CRMContato() {
               <p className="text-xs text-muted-foreground">{contato.telefone}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 md:gap-3 flex-wrap justify-end">
             <Badge
               variant="outline"
               className={
@@ -1289,14 +1289,17 @@ export default function CRMContato() {
             >
               {isCustomer ? "Cliente" : "Lead"}
             </Badge>
+            <Badge variant="outline">
+              {STATUS_LABEL[contato.status ?? "novo"] ?? contato.status}
+            </Badge>
             <Button
               variant="outline"
               size="sm"
               onClick={handleImportHistory}
               disabled={importing}
             >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              {importing ? "Importando..." : "Importar histórico"}
+              <Download className="h-3.5 w-3.5 md:mr-1.5" />
+              <span className="hidden md:inline">{importing ? "Importando..." : "Importar histórico"}</span>
             </Button>
             <Button
               variant="outline"
@@ -1304,15 +1307,12 @@ export default function CRMContato() {
               onClick={handleGenerateSuggestion}
               disabled={generatingSuggestion}
             >
-              <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-              {generatingSuggestion ? "Gerando..." : "Gerar sugestão agora"}
+              <Sparkles className="h-3.5 w-3.5 md:mr-1.5" />
+              <span className="hidden md:inline">{generatingSuggestion ? "Gerando..." : "Gerar sugestão agora"}</span>
             </Button>
-            <Badge variant="outline">
-              {STATUS_LABEL[contato.status ?? "novo"] ?? contato.status}
-            </Badge>
-            <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5 rounded-md border px-2 py-1.5 md:px-2.5">
               <Bot className={`h-3.5 w-3.5 ${contato.ai_enabled ? "text-primary" : "text-muted-foreground"}`} />
-              <label htmlFor="ai-toggle" className="text-xs font-medium cursor-pointer select-none">
+              <label htmlFor="ai-toggle" className="hidden md:inline text-xs font-medium cursor-pointer select-none">
                 Respostas por IA
               </label>
               <Switch
@@ -1331,14 +1331,14 @@ export default function CRMContato() {
             </div>
             {isAdmin && (
               <div
-                className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 ${
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 md:px-2.5 ${
                   (contato as any).ai_auto_send ? "border-destructive/50 bg-destructive/5" : ""
                 }`}
               >
                 <Zap
                   className={`h-3.5 w-3.5 ${(contato as any).ai_auto_send ? "text-destructive" : "text-muted-foreground"}`}
                 />
-                <label htmlFor="ai-autosend-toggle" className="text-xs font-medium cursor-pointer select-none">
+                <label htmlFor="ai-autosend-toggle" className="hidden md:inline text-xs font-medium cursor-pointer select-none">
                   Atendimento automático (teste)
                 </label>
                 <Switch
@@ -1548,10 +1548,9 @@ export default function CRMContato() {
               );
             })
           )}
-        </div>
 
-        {Array.isArray(contato.ai_suggestion) && contato.ai_suggestion.length > 0 && (
-          <div className={`mx-3 md:mx-4 mb-2 rounded-lg border border-primary/30 bg-primary/5 ${suggestionCollapsed ? "p-2" : "p-3 space-y-2"}`}>
+          {Array.isArray(contato.ai_suggestion) && contato.ai_suggestion.length > 0 && (
+          <div className={`rounded-lg border border-primary/30 bg-primary/5 ${suggestionCollapsed ? "p-2" : "p-3 space-y-2"}`}>
             <button
               type="button"
               onClick={() => setSuggestionCollapsed((v) => !v)}
@@ -1667,8 +1666,9 @@ export default function CRMContato() {
             )}
           </div>
         )}
+        </div>
 
-        <div className="border-t bg-card p-3 md:p-4">
+        <div className="border-t bg-card p-3 md:p-4 shrink-0">
           {recording ? (
             <div className="flex items-center gap-2">
               <Button
