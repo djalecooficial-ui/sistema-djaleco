@@ -16,6 +16,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useAuth } from "@/hooks/useAuth";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -102,7 +113,17 @@ type Contato = {
   tags?: string[] | null;
 };
 
-function ContactCard({ c, onClick }: { c: Contato; onClick: () => void }) {
+function ContactCard({
+  c,
+  onClick,
+  isAdmin,
+  onToggleAutoSend,
+}: {
+  c: Contato;
+  onClick: () => void;
+  isAdmin: boolean;
+  onToggleAutoSend: (contato: Contato) => void;
+}) {
   const unread = (c.unread_count ?? 0) > 0;
   const pagamentoConfirmado = !!c.pedido_confirmado_at;
   // Número do pedido pendente vem direto da tag (ex: "Pagamento Pendente
@@ -190,7 +211,41 @@ function ContactCard({ c, onClick }: { c: Contato; onClick: () => void }) {
               <Bot className="h-2.5 w-2.5 mr-0.5" /> aguarda humano
             </Badge>
           )}
-          {c.ai_auto_send && (
+          {isAdmin && c.ai_auto_send && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleAutoSend(c);
+              }}
+              title="Clique para desligar o atendimento 100% automático deste contato"
+            >
+              <Badge
+                variant="outline"
+                className="text-[10px] h-4 px-1 bg-destructive/15 text-destructive border-destructive/30 cursor-pointer hover:bg-destructive/25"
+              >
+                <Zap className="h-2.5 w-2.5 mr-0.5" /> auto (teste)
+              </Badge>
+            </button>
+          )}
+          {isAdmin && !c.ai_auto_send && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleAutoSend(c);
+              }}
+              title="Ligar atendimento 100% automático (sem aprovação) para este contato"
+            >
+              <Badge
+                variant="outline"
+                className="text-[10px] h-4 px-1 bg-muted text-muted-foreground border-border hover:bg-muted/70 cursor-pointer"
+              >
+                <Zap className="h-2.5 w-2.5 mr-0.5" /> auto
+              </Badge>
+            </button>
+          )}
+          {!isAdmin && c.ai_auto_send && (
             <Badge variant="outline" className="text-[10px] h-4 px-1 bg-destructive/15 text-destructive border-destructive/30">
               <Zap className="h-2.5 w-2.5 mr-0.5" /> auto (teste)
             </Badge>
@@ -228,11 +283,21 @@ function ContactCard({ c, onClick }: { c: Contato; onClick: () => void }) {
   );
 }
 
-function DraggableCard({ c, onClick }: { c: Contato; onClick: () => void }) {
+function DraggableCard({
+  c,
+  onClick,
+  isAdmin,
+  onToggleAutoSend,
+}: {
+  c: Contato;
+  onClick: () => void;
+  isAdmin: boolean;
+  onToggleAutoSend: (contato: Contato) => void;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.id });
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} style={{ opacity: isDragging ? 0.4 : 1, touchAction: "none" }}>
-      <ContactCard c={c} onClick={onClick} />
+      <ContactCard c={c} onClick={onClick} isAdmin={isAdmin} onToggleAutoSend={onToggleAutoSend} />
     </div>
   );
 }
@@ -263,9 +328,11 @@ export function KanbanBoard({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [form, setForm] = useState({ nome: "", telefone: "", email: "", origem: "whatsapp", notas: "" });
+  const [confirmAutoSendContact, setConfirmAutoSendContact] = useState<Contato | null>(null);
 
   const contactsKey = ["crm_contacts_kanban", board];
   const columnsKey = ["crm_board_columns", board];
@@ -325,6 +392,30 @@ export function KanbanBoard({
     },
     onError: (e: any) => toast.error(e.message ?? "Erro ao mover"),
   });
+
+  const toggleAutoSend = useMutation({
+    mutationFn: async ({ id, ai_auto_send }: { id: string; ai_auto_send: boolean }) => {
+      const { error } = await supabase.from("crm_contacts").update({ ai_auto_send }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: contactsKey });
+      toast.success(
+        variables.ai_auto_send
+          ? "Atendimento automático ligado — a IA vai enviar sozinha pra este contato"
+          : "Atendimento automático desligado — voltou ao modo sugestão",
+      );
+    },
+    onError: (e: any) => toast.error(e.message ?? "Erro ao atualizar"),
+  });
+
+  function handleToggleAutoSend(contato: Contato) {
+    if (contato.ai_auto_send) {
+      toggleAutoSend.mutate({ id: contato.id, ai_auto_send: false });
+    } else {
+      setConfirmAutoSendContact(contato);
+    }
+  }
 
   function handleDragStart(e: DragStartEvent) {
     setActiveId(String(e.active.id));
@@ -459,7 +550,15 @@ export function KanbanBoard({
                   ) : items.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-6">Arraste aqui ou nenhum contato</p>
                   ) : (
-                    items.map((c) => <DraggableCard key={c.id} c={c} onClick={() => navigate(`/crm/${c.id}`)} />)
+                    items.map((c) => (
+                      <DraggableCard
+                        key={c.id}
+                        c={c}
+                        onClick={() => navigate(`/crm/${c.id}`)}
+                        isAdmin={isAdmin}
+                        onToggleAutoSend={handleToggleAutoSend}
+                      />
+                    ))
                   )}
                 </div>
               </DroppableColumn>
@@ -469,11 +568,40 @@ export function KanbanBoard({
         <DragOverlay>
           {activeContact ? (
             <div className="w-[300px] md:w-[320px] rotate-2 shadow-2xl">
-              <ContactCard c={activeContact} onClick={() => {}} />
+              <ContactCard c={activeContact} onClick={() => {}} isAdmin={isAdmin} onToggleAutoSend={() => {}} />
             </div>
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <AlertDialog open={!!confirmAutoSendContact} onOpenChange={(v) => !v && setConfirmAutoSendContact(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ligar atendimento 100% automático?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A partir de agora, a Sofia vai responder e <strong>enviar as mensagens sozinha</strong> pra{" "}
+              {confirmAutoSendContact?.nome || confirmAutoSendContact?.telefone}, sem você aprovar antes.
+              Isso é diferente do resto do sistema, onde toda resposta da IA fica como sugestão esperando
+              aprovação. Use só em números de teste — você pode desligar a qualquer momento clicando de
+              novo nesse mesmo marcador.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirmAutoSendContact) {
+                  toggleAutoSend.mutate({ id: confirmAutoSendContact.id, ai_auto_send: true });
+                }
+                setConfirmAutoSendContact(null);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Ligar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
