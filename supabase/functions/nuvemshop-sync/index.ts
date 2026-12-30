@@ -111,6 +111,47 @@ async function prepararSugestaoPagamentoConfirmado(
   await supabase.from("crm_contacts").update(patch).eq("id", contato.id);
 }
 
+// Quando o cliente deixa uma observação/dúvida no campo de observações do
+// pedido (ex: dúvida de tamanho), isso nunca aparecia em lugar nenhum do
+// CRM — só dava pra ver abrindo o pedido manualmente. Aqui registramos essa
+// observação como se fosse uma mensagem recebida pelo WhatsApp (o gatilho
+// do banco já atualiza last_message_at/preview/unread_count sozinho) e
+// pedimos pra Sofia gerar uma sugestão de resposta, igual já acontece
+// quando chega uma mensagem de verdade.
+async function processarObservacaoCliente(
+  supabase: any,
+  telefone: string,
+  nomeCliente: string,
+  numeroPedido: string,
+  nota: string,
+) {
+  const telefoneLimpo = telefone.replace(/\D/g, "");
+  const notaLimpa = nota.trim();
+  if (!notaLimpa) return;
+
+  const contato = await findOrCreateContato(supabase, telefoneLimpo, nomeCliente);
+  if (!contato) {
+    console.error("[sync/observacao] não foi possível criar/achar contato para", telefoneLimpo);
+    return;
+  }
+
+  const { error: msgError } = await supabase.from("crm_messages").insert({
+    contact_id: contato.id,
+    direcao: "recebida",
+    conteudo: `[Observação deixada no pedido #${numeroPedido} no site]\n${notaLimpa}`,
+  });
+  if (msgError) {
+    console.error("[sync/observacao] erro ao registrar mensagem do pedido", numeroPedido, msgError);
+    return;
+  }
+
+  try {
+    await supabase.functions.invoke("crm-ai-respond", { body: { contact_id: contato.id } });
+  } catch (e) {
+    console.error("[sync/observacao] erro ao gerar sugestão da IA para o pedido", numeroPedido, e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -225,7 +266,7 @@ Deno.serve(async (req) => {
     const nuvemshopIds = allOrders.map((o: any) => o.id).filter(Boolean);
     const { data: existingPedidos } = await supabase
       .from("pedidos")
-      .select("id, nuvemshop_order_id, taxa_pagarme, taxa_ted, ted_confirmado, comissao, valor_liquido, etapa_producao, status_pagamento")
+      .select("id, nuvemshop_order_id, taxa_pagarme, taxa_ted, ted_confirmado, comissao, valor_liquido, etapa_producao, status_pagamento, observacoes_pedido")
       .in("nuvemshop_order_id", nuvemshopIds);
     const pedidoMap = new Map((existingPedidos || []).map((p: any) => [p.nuvemshop_order_id, p]));
 
@@ -307,6 +348,10 @@ Deno.serve(async (req) => {
     // Pedidos que viraram pagos nesta sincronização — dispara a mesma
     // automação de sugestão de mensagem que o webhook em tempo real dispara.
     const pagosNestaSincronizacao: { telefone: string; nome: string; numero: string; valor: number }[] = [];
+    // Observações/dúvidas novas (ou alteradas) deixadas pelo cliente no
+    // pedido — dispara a geração de uma sugestão de resposta, como se
+    // tivesse chegado uma mensagem de WhatsApp.
+    const observacoesNestaSincronizacao: { telefone: string; nome: string; numero: string; nota: string }[] = [];
     // Telefones tocados nesta sincronização — ao final, recalcula
     // total_pedidos/total_gasto/primeira_compra/ultima_compra desses
     // clientes. Diferente do webhook em tempo real, o sync nunca fazia
@@ -353,6 +398,14 @@ Deno.serve(async (req) => {
         // Sync customer note from Nuvemshop
         if (order.note) {
           updateData.observacoes_pedido = order.note;
+          if (order.note !== existing.observacoes_pedido && customerPhone) {
+            observacoesNestaSincronizacao.push({
+              telefone: customerPhone,
+              nome: customerName,
+              numero: String(order.number || order.id),
+              nota: order.note,
+            });
+          }
         }
 
         if (statusPagamento === "recebido" && existing.status_pagamento !== "recebido" && customerPhone) {
@@ -400,6 +453,14 @@ Deno.serve(async (req) => {
         if (order.products?.length) {
           orderItemsMapNew.push({ orderIdx: i, products: order.products });
         }
+        if (order.note && customerPhone) {
+          observacoesNestaSincronizacao.push({
+            telefone: customerPhone,
+            nome: customerName,
+            numero: String(order.number || order.id),
+            nota: order.note,
+          });
+        }
       }
     }
 
@@ -429,6 +490,10 @@ Deno.serve(async (req) => {
 
     for (const pago of pagosNestaSincronizacao) {
       await prepararSugestaoPagamentoConfirmado(supabase, pago.telefone, pago.nome, pago.numero, pago.valor);
+    }
+
+    for (const obs of observacoesNestaSincronizacao) {
+      await processarObservacaoCliente(supabase, obs.telefone, obs.nome, obs.numero, obs.nota);
     }
 
     // Recalcula os totais dos clientes cujo telefone apareceu nesta
